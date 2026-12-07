@@ -1,6 +1,6 @@
 cask "nicemailer" do
-  version "0.3.4"
-  sha256 "ce852e0b00bc59e9e04f0da736a1ae425023da5b3c351baae064bb7ea3b32710"
+  version "0.3.5"
+  sha256 "958df2ccccafdf4845af29f4c728c64424d86f765f62f1ce8220dc279e3f7ef0"
 
   url "https://github.com/nicemailer/nicemailer/releases/download/v#{version}/NiceMailer-#{version}.dmg"
   name "NiceMailer"
