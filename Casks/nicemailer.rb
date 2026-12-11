@@ -1,8 +1,13 @@
 cask "nicemailer" do
-  version "0.3.5"
-  sha256 "958df2ccccafdf4845af29f4c728c64424d86f765f62f1ce8220dc279e3f7ef0"
+  # One disk image per architecture: `arch` picks the file name suffix and
+  # `sha256` the checksum matching the Mac Homebrew runs on.
+  arch arm: "AppleSilicon", intel: "Intel"
 
-  url "https://github.com/nicemailer/nicemailer/releases/download/v#{version}/NiceMailer-#{version}.dmg"
+  version "0.3.5"
+  sha256 arm:   "0000000000000000000000000000000000000000000000000000000000000000",
+         intel: "0000000000000000000000000000000000000000000000000000000000000000"
+
+  url "https://github.com/nicemailer/nicemailer/releases/download/v#{version}/NiceMailer-#{version}-#{arch}.dmg"
   name "NiceMailer"
   desc "Fast, calm, local-first email client for macOS"
   homepage "https://nicemailer.org"
@@ -33,7 +38,6 @@ cask "nicemailer" do
   ]
 
   caveats <<~EOS
-    NiceMailer is built for Apple Silicon (arm64) only.
     The `nicemailer` command-line client, shipped inside the app at
     NiceMailer.app/Contents/Helpers/nicemailer, is linked into #{HOMEBREW_PREFIX}/bin.
     The app updates itself (Sparkle); Homebrew only installs it.

@@ -1,6 +1,7 @@
 # Refreshes Casks/nicemailer.rb from the latest release of
 # nicemailer/nicemailer: when the release version is newer than the cask's,
-# downloads the DMG, computes its SHA-256 and updates version and sha256.
+# downloads the two DMGs (Apple Silicon and Intel), computes their SHA-256
+# and updates version and the two sha256 values.
 # Runs every hour and on demand (Actions tab, "Run workflow").
 name: Update the nicemailer cask
 
@@ -33,8 +34,11 @@ jobs:
           VERSION="${TAG#v}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          # Same asset name as scripts/make-release.sh publishes.
-          echo "url=https://github.com/nicemailer/nicemailer/releases/download/${TAG}/NiceMailer-${VERSION}.dmg" >> "$GITHUB_OUTPUT"
+          # Same asset names as scripts/make-release.sh publishes
+          # (NiceMailer-<version>-<AppleSilicon|Intel>.dmg).
+          BASE="https://github.com/nicemailer/nicemailer/releases/download/${TAG}/NiceMailer-${VERSION}"
+          echo "url_arm=${BASE}-AppleSilicon.dmg" >> "$GITHUB_OUTPUT"
+          echo "url_intel=${BASE}-Intel.dmg" >> "$GITHUB_OUTPUT"
 
       - name: Skip when the cask is already up to date
         id: check
@@ -45,21 +49,39 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Download the DMG and compute its SHA-256
+      - name: Download the two DMGs and compute their SHA-256
         id: dmg
         if: steps.check.outputs.skip != 'true'
         run: |
-          curl --fail --silent --show-error --location -o nicemailer.dmg "${{ steps.release.outputs.url }}"
-          echo "sha256=$(sha256sum nicemailer.dmg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          # --fail: a missing asset (e.g. a release without the Intel image)
+          # stops the job before the cask is touched.
+          curl --fail --silent --show-error --location -o arm.dmg "${{ steps.release.outputs.url_arm }}"
+          curl --fail --silent --show-error --location -o intel.dmg "${{ steps.release.outputs.url_intel }}"
+          echo "arm=$(sha256sum arm.dmg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "intel=$(sha256sum intel.dmg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      - name: Update version and sha256 in the cask
+      - name: Update version and the two sha256 in the cask
         if: steps.check.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          ARM: ${{ steps.dmg.outputs.arm }}
+          INTEL: ${{ steps.dmg.outputs.intel }}
         run: |
+          # The patterns follow the cask's layout:
+          #   sha256 arm:   "...",
+          #          intel: "..."
           sed -i \
-            -e "s/^  version \".*\"$/  version \"${{ steps.release.outputs.version }}\"/" \
-            -e "s/^  sha256 \".*\"$/  sha256 \"${{ steps.dmg.outputs.sha256 }}\"/" \
+            -e "s/^  version \".*\"$/  version \"${VERSION}\"/" \
+            -e "s/^  sha256 arm:   \".*\",$/  sha256 arm:   \"${ARM}\",/" \
+            -e "s/^         intel: \".*\"$/         intel: \"${INTEL}\"/" \
             Casks/nicemailer.rb
-          grep -E '^  (version|sha256) ' Casks/nicemailer.rb
+          # sed succeeds even when a pattern matches nothing: check that the
+          # three values really landed, so a layout change cannot publish a
+          # cask with a stale checksum.
+          grep -qx "  version \"${VERSION}\"" Casks/nicemailer.rb
+          grep -qx "  sha256 arm:   \"${ARM}\"," Casks/nicemailer.rb
+          grep -qx "         intel: \"${INTEL}\"" Casks/nicemailer.rb
+          sed -n '/^  version /,/^         intel: /p' Casks/nicemailer.rb
 
       - name: Commit and push the new cask
         if: steps.check.outputs.skip != 'true'

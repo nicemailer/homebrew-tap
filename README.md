@@ -1,7 +1,7 @@
 # NiceMailer tap
 
 Homebrew tap for [NiceMailer](https://nicemailer.org), a fast, calm, local-first
-email client for macOS (Apple Silicon, macOS 14+).
+email client for macOS (Apple Silicon and Intel, macOS 14+).
 
 ## Installation
 
