@@ -1,7 +1,7 @@
 # Refreshes Casks/nicemailer.rb from the latest release of
 # nicemailer/nicemailer: when the release version is newer than the cask's,
-# downloads the two DMGs (Apple Silicon and Intel), computes their SHA-256
-# and updates version and the two sha256 values.
+# reads the SHA-256 of the two DMGs (Apple Silicon and Intel) from the GitHub
+# API and updates version and the two sha256 values.
 # Runs every hour and on demand (Actions tab, "Run workflow").
 name: Update the nicemailer cask
 
@@ -34,11 +34,6 @@ jobs:
           VERSION="${TAG#v}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          # Same asset names as scripts/make-release.sh publishes
-          # (NiceMailer-<version>-<AppleSilicon|Intel>.dmg).
-          BASE="https://github.com/nicemailer/nicemailer/releases/download/${TAG}/NiceMailer-${VERSION}"
-          echo "url_arm=${BASE}-AppleSilicon.dmg" >> "$GITHUB_OUTPUT"
-          echo "url_intel=${BASE}-Intel.dmg" >> "$GITHUB_OUTPUT"
 
       - name: Skip when the cask is already up to date
         id: check
@@ -49,16 +44,32 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Download the two DMGs and compute their SHA-256
+      - name: Read the SHA-256 of the two DMGs
         id: dmg
         if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
-          # --fail: a missing asset (e.g. a release without the Intel image)
-          # stops the job before the cask is touched.
-          curl --fail --silent --show-error --location -o arm.dmg "${{ steps.release.outputs.url_arm }}"
-          curl --fail --silent --show-error --location -o intel.dmg "${{ steps.release.outputs.url_intel }}"
-          echo "arm=$(sha256sum arm.dmg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "intel=$(sha256sum intel.dmg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          # GitHub computes the digest of each asset at its upload. Reading it
+          # instead of downloading the DMGs keeps this workflow out of their
+          # download counters (nicemailer/stats).
+          # Same asset names as scripts/make-release.sh publishes
+          # (NiceMailer-<version>-<AppleSilicon|Intel>.dmg).
+          ASSETS="$(gh api "repos/nicemailer/nicemailer/releases/tags/${TAG}" \
+            --jq '.assets[] | "\(.name) \(.digest)"')"
+          for PAIR in arm:AppleSilicon intel:Intel; do
+            NAME="NiceMailer-${VERSION}-${PAIR#*:}.dmg"
+            SHA="$(awk -v name="$NAME" '$1 == name { sub(/^sha256:/, "", $2); print $2 }' <<< "$ASSETS")"
+            # A missing asset (e.g. a release without the Intel image) or
+            # digest stops the job before the cask is touched.
+            if ! [[ "$SHA" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "No SHA-256 for $NAME" >&2
+              exit 1
+            fi
+            echo "${PAIR%%:*}=$SHA" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Update version and the two sha256 in the cask
         if: steps.check.outputs.skip != 'true'
