@@ -3,9 +3,9 @@ cask "nicemailer" do
   # `sha256` the checksum matching the Mac Homebrew runs on.
   arch arm: "AppleSilicon", intel: "Intel"
 
-  version "0.3.5"
-  sha256 arm:   "0000000000000000000000000000000000000000000000000000000000000000",
-         intel: "0000000000000000000000000000000000000000000000000000000000000000"
+  version "0.4.0"
+  sha256 arm:   "853c40a6c285ac4805aeb508b7a0a4e13a9b16f2e7c4553d5922017b5af8e1ba",
+         intel: "e51a8563488c76151e7984bf6f51c3bd6509c889273db61bcbc825fa06dd8655"
 
   url "https://github.com/nicemailer/nicemailer/releases/download/v#{version}/NiceMailer-#{version}-#{arch}.dmg"
   name "NiceMailer"
