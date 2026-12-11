@@ -17,6 +17,8 @@ cask "nicemailer" do
     strategy :github_latest
   end
 
+  # Sparkle updates the app: `brew upgrade` leaves it alone by default.
+  auto_updates true
   depends_on macos: :sonoma
 
   app "NiceMailer.app"
